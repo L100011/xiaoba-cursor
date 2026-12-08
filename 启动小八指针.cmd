@@ -8,10 +8,12 @@ where pythonw.exe >nul 2>nul || (
   if exist "D:\pythonw.exe" set "PYW=D:\pythonw.exe"
 )
 
-tasklist /FI "IMAGENAME eq pythonw.exe" | find /I "pythonw.exe" >nul
-if errorlevel 1 (
+rem 每次都重启服务：确保用上刚刚更新过的 .py（只 reload cursor_set 不够，cursor_build 也要重新加载）
+if exist "%~dp0重启服务.ps1" (
+  powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0重启服务.ps1"
+) else (
   start "" /min "%PYW%" "%~dp0cursor_server.py"
-  timeout /t 2 /nobreak >nul
+  timeout /t 3 /nobreak >nul
 )
 
 rem 面板路径转成 file:/// 形式，带随机参数避免读到旧缓存
