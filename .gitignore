@@ -24,3 +24,6 @@ t_*.png
 Thumbs.db
 desktop.ini
 .DS_Store
+screen_now*.png
+shot_*.png
+compare_sizes*.png
