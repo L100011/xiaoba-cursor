@@ -27,3 +27,8 @@ desktop.ini
 screen_now*.png
 shot_*.png
 compare_sizes*.png
+
+# 本地凭据与临时文件
+.token
+.device_code
+
