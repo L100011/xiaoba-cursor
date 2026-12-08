@@ -58,11 +58,15 @@ def chunk(tag, data):
     return tag + struct.pack('<I', len(data)) + data + pad
 
 
-def ani_bytes(frames):
-    """frames: [(image,(hx,hy)), ...] 每帧一个完整 cur"""
+def ani_bytes(frames, speed=1.0):
+    """frames: [(image,(hx,hy)), ...] 每帧一个完整 cur
+
+    speed：动画倍速。ani 的 rate 单位是 1/60 秒，默认 6（≈100ms/帧），
+    倍速越高 rate 越小，Windows 播放就越快。
+    """
     curs = [cur_multi([f]) for f in frames]
     n = len(curs)
-    jiff = 6
+    jiff = max(1, min(60, int(round(6 / max(0.1, float(speed or 1.0))))))
     anih = struct.pack('<IIIIIIIII', 36, n, n, 0, 0, 0, 0, jiff, 1)
     rate = struct.pack('<%dI' % n, *([jiff] * n))
     body = b''
@@ -77,6 +81,9 @@ def ani_bytes(frames):
 # ---------------- 缩放 ----------------
 def resize_pa(im, size):
     import numpy as np
+    # 先快速降采样到 2 倍目标，再做预乘运算，numpy 处理的像素少一个数量级
+    if im.width > size * 2:
+        im = im.resize((size * 2, size * 2), Image.BOX)
     a = np.asarray(im).astype(np.float32)
     al = a[:, :, 3:4] / 255.0
     pre = np.concatenate([a[:, :, :3] * al, a[:, :, 3:4]], axis=2)
@@ -143,12 +150,17 @@ def save_cur(name, cv, hot=(0.5, 0.5)):
     return name
 
 
-def save_ani(name, frames, hot=(0.5, 0.5)):
+def save_ani(name, frames, hot=(0.5, 0.5), scale=1.0, speed=1.0):
     items = []
     for cv in frames:
-        im = resize_pa(cv, TARGET)
+        px = max(8, min(256, int(round(TARGET * scale))))
+        im = resize_pa(cv, px)
+        if px != TARGET:
+            base = Image.new('RGBA', (TARGET, TARGET), (0, 0, 0, 0))
+            base.alpha_composite(im, ((TARGET - px) // 2, (TARGET - px) // 2))
+            im = base
         items.append((im, (int(round(hot[0] * (TARGET - 1))), int(round(hot[1] * (TARGET - 1))))))
-    open(os.path.join(OUT, name), 'wb').write(ani_bytes(items))
+    open(os.path.join(OUT, name), 'wb').write(ani_bytes(items, speed))
     return name
 
 

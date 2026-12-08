@@ -46,13 +46,14 @@ def char(sprite, box, tilt=0.0, dy=0, shadow=True):
     x = box[0] + (w - im.width) // 2
     y = box[3] - im.height + dy
     if shadow:
-        sh = Image.new('RGBA', (S, S), (0, 0, 0, 0))
-        d = ImageDraw.Draw(sh)
-        sw = int(im.width * 0.66)
-        cy = min(S - 6, y + im.height - 6)
-        d.ellipse([x + im.width // 2 - sw // 2, cy - 16,
-                   x + im.width // 2 + sw // 2, cy + 16], fill=SHADOW)
-        cv.alpha_composite(sh.filter(ImageFilter.GaussianBlur(9)))
+        # 阴影只在小画布上模糊再放大，比在 512 画布上做高斯快一个数量级
+        sw = max(10, int(im.width * 0.66))
+        sh = Image.new('RGBA', (160, 48), (0, 0, 0, 0))
+        ImageDraw.Draw(sh).ellipse([0, 12, 160, 36], fill=SHADOW)
+        sh = sh.filter(ImageFilter.GaussianBlur(6))
+        sh = sh.resize((sw, max(6, int(48 * sw / 160))), Image.BILINEAR)
+        cyy = min(S - 6, y + im.height - 6)
+        cv.alpha_composite(sh, (x + im.width // 2 - sw // 2, cyy - sh.height // 2))
     cv.alpha_composite(im, (x, y))
     return cv
 
@@ -186,9 +187,10 @@ def ring(cv, start):
 
 
 # ---------------- 整套 ----------------
-def build(sprite_main, sprite_alt=None, size=96):
+def build(sprite_main, sprite_alt=None, size=96, speed=1.0):
     cb.TARGET = max(16, min(256, int(size)))
     cb.SIZES = (cb.TARGET,)
+    SPEED = max(0.1, float(speed or 1.0))
     sp = cb.load_sprite(sprite_main)
     alt = cb.load_sprite(sprite_alt) if sprite_alt and os.path.exists(sprite_alt) else sp
     big = (112, 96, 506, 512)           # 角色主体框（几乎占满画布，滑杆数字≈屏幕上看到的大小）
@@ -198,38 +200,43 @@ def build(sprite_main, sprite_alt=None, size=96):
         return int(-amp * math.sin(math.pi * (i % n) / max(1, n - 1)))
 
     def normalize(frames, ratio=0.97):
-        """把整帧内容统一缩放到画布的 ratio 比例：滑杆写 N，屏幕上就占 N 像素"""
+        """把整帧内容对齐到画布中心，并返回该缩放到画布 ratio 的系数
+
+        注意：这里**不做重采样**，缩放留到最终尺寸一次完成，
+        少一次 512 画布的 resize，整批生成快 0.5 秒左右。
+        """
         boxes = [f.getbbox() for f in frames if f.getbbox()]
         if not boxes:
-            return frames
+            return frames, 1.0
         x0 = min(b[0] for b in boxes); y0 = min(b[1] for b in boxes)
         x1 = max(b[2] for b in boxes); y1 = max(b[3] for b in boxes)
         cw, ch = x1 - x0, y1 - y0
         if cw <= 0 or ch <= 0:
-            return frames
+            return frames, 1.0
         k = min(S * ratio / cw, S * ratio / ch, 3.0)
         cxm, cym = (x0 + x1) / 2, (y0 + y1) / 2
         out = []
         for f in frames:
             c = new()
             c.alpha_composite(f, (int(S / 2 - cxm), int(S / 2 - cym)))
-            nw = nh = max(1, int(S * k))
-            c = c.resize((nw, nh), Image.LANCZOS)
-            base = new()
-            base.alpha_composite(c, ((S - nw) // 2, (S - nh) // 2))
-            out.append(base)
-        return out
+            out.append(c)
+        return out, k
 
 
     def save(name, frames, hot):
-        frames = normalize(frames)
-        cb.save_ani(name, frames, hot)
+        frames, k = normalize(frames)
+        cb.save_ani(name, frames, hot, scale=k, speed=SPEED)
         made.append(name)
         # 顺带把首帧按同一尺寸存成 PNG：网页按 1:1 显示，和桌面是同一张图
         role = name.split('_')[-1].replace('.ani', '')
         try:
-            frames[0].resize((cb.TARGET, cb.TARGET), Image.LANCZOS).save(
-                os.path.join(cb.OUT, 'preview_%s.png' % role))
+            px = max(8, min(256, int(round(cb.TARGET * k))))
+            pv = cb.resize_pa(frames[0], px)
+            if px != cb.TARGET:
+                base = Image.new('RGBA', (cb.TARGET, cb.TARGET), (0, 0, 0, 0))
+                base.alpha_composite(pv, ((cb.TARGET - px) // 2, (cb.TARGET - px) // 2))
+                pv = base
+            pv.save(os.path.join(cb.OUT, 'preview_%s.png' % role))
         except Exception:                       # noqa: BLE001
             pass
 

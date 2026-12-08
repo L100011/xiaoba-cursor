@@ -67,6 +67,8 @@
   .switch input::after{content:"";position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:#fff;transition:.2s;box-shadow:0 1px 3px rgba(0,0,0,.2);}
   .switch input:checked::after{left:21px;}
   .switch.off{opacity:.45;}
+  .ctrl.off{opacity:.45;}
+  .hint{font-style:normal;font-size:11px;color:#B3A296;margin-left:5px;}
   .tip{font-size:12px;color:#9A8B80;line-height:1.7;margin-top:14px;}
 
   /* ===== 自定义图案 ===== */
@@ -198,7 +200,7 @@
 
       <div class="ctrl">
         <div class="ctrl-top"><span>指针大小</span><span id="sizeVal">64 px</span></div>
-        <input type="range" id="size" min="24" max="160" value="64" step="2">
+        <input type="range" id="size" min="0" max="12" value="4" step="1">
         <div class="muted" id="sysNote" style="font-size:12px;margin-top:6px;opacity:.7">系统指针：未连接</div>
 
         <div class="calib">
@@ -211,12 +213,12 @@
       </div>
 
       <div class="ctrl">
-        <div class="ctrl-top"><span>拖尾数量</span><span id="trailVal">4 个</span></div>
+        <div class="ctrl-top"><span>拖尾数量<em class="hint">面板内效果</em></span><span id="trailVal">4 个</span></div>
         <input type="range" id="trail" min="0" max="8" value="4" step="1">
       </div>
 
       <div class="ctrl">
-        <div class="ctrl-top"><span>跟随手感</span><span id="easeVal">跟手</span></div>
+        <div class="ctrl-top"><span>跟随手感<em class="hint">面板内效果</em></span><span id="easeVal">跟手</span></div>
         <input type="range" id="ease" min="10" max="90" value="55" step="5">
       </div>
 
@@ -723,14 +725,23 @@
 
   /* ---------------- 系统指针联动 ---------------- */
   const SYS_API = 'http://127.0.0.1:8791';
+  // 系统只认这些档位（和 cursor_server.py 的 STEPS 保持一致）
+  const SIZES = [32, 40, 48, 56, 64, 72, 80, 88, 96, 112, 128, 144, 160];
   const sysNote = document.getElementById('sysNote');
-  let sysTimer = 0, sysAlive = false;
+  let sysTimer = 0, sysAlive = false, sysBusy = false, sysPending = 0, sysLast = 0;
+
+  function idxOf(px){
+    let best = 0, d = 1e9;
+    SIZES.forEach((v, i) => { const dd = Math.abs(v - px); if (dd < d) { d = dd; best = i; } });
+    return best;
+  }
 
   const calibImg = document.getElementById('calibImg');
   const calibPx  = document.getElementById('calibPx');
 
   function calib(px){
     // 1:1 对照：直接用服务器返回的指针首帧，尺寸就是桌面那个像素值
+    calibImg.style.opacity = 1;
     calibImg.src = SYS_API + '/frame?role=arrow&t=' + Date.now() + '&px=' + px;
     calibPx.textContent = px;
   }
@@ -738,35 +749,46 @@
   fetch(SYS_API + '/ping').then(r => r.json()).then(j => {
     sysAlive = true;
     // 打开时先跟系统当前尺寸对齐，两边从同一个数字开始
-    const v = Math.max(24, Math.min(160, Math.round((j.size || 64) / 2) * 2));
+    const i = idxOf(j.size || 64);
     const s = document.getElementById('size');
-    s.value = v; st.size = v; applySize();
-    calib(j.size || v);
+    s.value = i; st.size = SIZES[i]; applySize();
+    if (j.speed) {
+      st.speed = j.speed;
+      document.getElementById('speed').value = Math.round(j.speed * 100);
+      document.getElementById('speedVal').textContent = j.speed.toFixed(1) + '×';
+    }
+    calib(j.size || SIZES[i]);
     sysNote.textContent = '系统指针：已连接，当前 ' + j.size + 'px（拖滑杆两边一起变）';
   }).catch(() => {
     sysNote.textContent = '系统指针：未启动联动服务（双击桌面「小八指针」图标即可）';
   });
 
   function syncSystemSize(px){
-    if (!sysAlive) return;
+    if (!sysAlive) { sysNote.textContent = '系统指针：未连接，桌面不会跟着变'; return; }
+    if (sysBusy) { sysPending = px; return; }
+    sysBusy = true;
     clearTimeout(sysTimer);
-    sysNote.textContent = '系统指针：正在按 ' + px + 'px 重做…';
+    sysNote.textContent = '系统指针：正在按 ' + px + 'px 重做整套（约 2 秒）…';
     sysTimer = setTimeout(() => {
       fetch(SYS_API + '/size?px=' + px).then(r => r.json()).then(j => {
         if (!j.ok) throw new Error(j.error || '失败');
         // 系统只认固定档位，按它返回的真实像素回填，界面与桌面永远是同一个数字
-        st.size = j.size;
-        const s = document.getElementById('size');
-        s.value = j.size;
-        document.getElementById('sizeVal').textContent = j.size + ' px';
+        const i = idxOf(j.size);
+        st.size = SIZES[i];
+        document.getElementById('size').value = i;
+        document.getElementById('sizeVal').textContent = SIZES[i] + ' px';
         applySize();
         calib(j.size);
-        sysNote.textContent = '系统指针：桌面 ' + j.size + 'px ＝ 界面 ' + j.size + 'px（同一个值）';
+        sysNote.textContent = '系统指针：桌面 ' + j.size + 'px ＝ 界面 ' + j.size + 'px（已生效）';
+        sysLast = j.size;
       }).catch(() => {
         sysAlive = false;
         sysNote.textContent = '系统指针：同步失败，联动服务已退出';
+      }).finally(() => {
+        sysBusy = false;
+        if (sysPending && sysPending !== sysLast) { const p = sysPending; sysPending = 0; syncSystemSize(p); }
       });
-    }, 260);
+    }, 120);
   }
 
   /* ---------------- 把当前图案装进 Windows ---------------- */
@@ -818,24 +840,56 @@
   });
 
   /* ---------------- 控件 ---------------- */
-  document.getElementById('size').addEventListener('input', e => { st.size = +e.target.value; applySize(); syncSystemSize(+e.target.value); });
+  const sizeEl = document.getElementById('size');
+  sizeEl.addEventListener('input', e => {
+    const px = SIZES[+e.target.value];
+    st.size = px;
+    applySize();
+    calibImg.style.opacity = .4;          // 旧图先淡一下，表示还没重绘
+    sysNote.textContent = '指针大小：' + px + 'px（松手后应用到桌面）';
+  });
+  // 松手（或键盘改完）才真正重建，避免拖动过程中排队卡死
+  sizeEl.addEventListener('change', e => syncSystemSize(SIZES[+e.target.value]));
+  function ensureFx(){
+    const f = document.getElementById('fx');
+    if (!f.checked) { f.checked = true; f.dispatchEvent(new Event('change')); }
+  }
   document.getElementById('trail').addEventListener('input', e => {
     st.trail = +e.target.value;
     document.getElementById('trailVal').textContent = st.trail + ' 个';
+    if (st.trail > 0) ensureFx();
     trailOn();
   });
   document.getElementById('ease').addEventListener('input', e => {
     st.ease = (+e.target.value) / 100;
     const v = +e.target.value;
     document.getElementById('easeVal').textContent = v <= 25 ? '飘一点' : (v >= 80 ? '贴手' : '跟手');
+    ensureFx();
   });
   document.getElementById('speed').addEventListener('input', e => {
     st.speed = (+e.target.value) / 100;
     document.getElementById('speedVal').textContent = st.speed.toFixed(1) + '×';
+    document.getElementById('speedVal').style.opacity = .5;
+  });
+  // 松手才写进系统指针的帧率（.ani 里的 rate 字段）
+  document.getElementById('speed').addEventListener('change', e => {
+    const x = (+e.target.value) / 100;
+    st.speed = x;
+    document.getElementById('speedVal').textContent = x.toFixed(1) + '×';
+    document.getElementById('speedVal').style.opacity = 1;
+    if (!sysAlive) { sysNote.textContent = '动图速度：未连接服务，只有网页指针会变'; return; }
+    sysNote.textContent = '动图速度：正在把 ' + x.toFixed(1) + '× 写进系统指针…';
+    fetch(SYS_API + '/speed?x=' + x).then(r => r.json()).then(j => {
+      if (!j.ok) throw new Error(j.error || '失败');
+      sysNote.textContent = '动图速度：系统指针已改为 ' + (j.speed || x).toFixed(1) + '×';
+    }).catch(err => { sysNote.textContent = '动图速度：写入失败 ' + err.message; });
   });
   exprBox.addEventListener('change', e => { st.expr = e.target.checked; });
   document.getElementById('fx').addEventListener('change', e => {
     document.body.classList.toggle('fx-on', e.target.checked);
+    sysNote.textContent = e.target.checked
+      ? '网页跟随特效：已开启，拖尾数量 / 跟随手感即时生效'
+      : '网页跟随特效：已关闭，鼠标用系统小八指针（拖尾与跟随手感改由系统绘制，不支持）';
   });
 
   function keyLabel(v){ return v === 0 ? '关闭' : (v < 30 ? '弱' : (v < 70 ? '中' : '强')); }

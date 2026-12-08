@@ -170,6 +170,9 @@ MIN_PX, MAX_PX = 24, 160
 
 STATE = os.path.join(HERE, 'state.json')
 
+import threading
+_REBUILD_LOCK = threading.Lock()
+
 
 def load_state():
     try:
@@ -178,12 +181,14 @@ def load_state():
         return {'sprite': os.path.join(HERE, 'assets', 'zhizhen2.png'), 'size': read_size()}
 
 
-def save_state(png=None, size=None):
+def save_state(png=None, size=None, speed=None):
     st = load_state()
     if png:
         st['sprite'] = png
     if size:
         st['size'] = int(size)
+    if speed:
+        st['speed'] = float(speed)
     json.dump(st, open(STATE, 'w', encoding='utf-8'), ensure_ascii=False)
     return st
 
@@ -198,6 +203,12 @@ def snap(px):
 
 
 def rebuild(size=None, sprite=None):
+    global _REBUILD_LOCK
+    with _REBUILD_LOCK:
+        return _rebuild(size, sprite)
+
+
+def _rebuild(size=None, sprite=None):
     st = load_state()
     if size:
         st = save_state(size=snap(size))
@@ -213,11 +224,13 @@ def rebuild(size=None, sprite=None):
     alt = os.path.join(HERE, 'assets', 'xiaoba_open.png')
     if os.path.basename(main) != 'xiaoba.png':
         alt = main                       # 自定义图案：所有状态都用它
-    built = cursor_set.build(main, alt, size=st.get('size') or 96)
+    built = cursor_set.build(main, alt, size=st.get('size') or 96,
+                             speed=st.get('speed') or 1.0)
     publish(st.get('size') or 96)
     install_cursors(st.get('size') or 96)
     apply_size(st.get('size') or 96)
     return {'ok': True, 'built': len(built), 'size': st.get('size'),
+            'speed': st.get('speed') or 1.0,
             'sprite': os.path.basename(st['sprite'])}
 
 
@@ -300,7 +313,8 @@ class Handler(BaseHTTPRequestHandler):
         q = parse_qs(u.query)
         try:
             if u.path == '/ping':
-                self._send({'ok': True, 'size': read_size()})
+                self._send({'ok': True, 'size': read_size(),
+                            'speed': load_state().get('speed') or 1.0})
             elif u.path == '/state':
                 st = load_state()
                 self._send({'ok': True, 'size': st.get('size'), 'sprite': os.path.basename(st.get('sprite') or '')})
@@ -321,9 +335,22 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_header('Cache-Control', 'no-store')
                 self.end_headers()
                 self.wfile.write(raw)
+            elif u.path == '/speed':
+                x = float(q.get('x', ['1.0'])[0])
+                x = max(0.3, min(3.0, x))
+                save_state(speed=x)
+                self._send(rebuild())
             elif u.path == '/size':
                 px = int(q.get('px', ['32'])[0])
-                self._send(rebuild(size=px))
+                target = snap(px)
+                st = load_state()
+                f = os.path.join(CUR_DIR, 'xiaoba_arrow_%d.ani' % target)
+                # 已经是这个尺寸且文件还在，就不重复重建
+                if st.get('size') == target and os.path.isfile(f):
+                    self._send({'ok': True, 'built': 17, 'size': target,
+                                'sprite': os.path.basename(st.get('sprite') or ''), 'cached': True})
+                else:
+                    self._send(rebuild(size=px))
             else:
                 self._send({'ok': False, 'error': 'unknown'}, 404)
         except Exception as e:                       # noqa: BLE001
