@@ -188,12 +188,11 @@ def ring(cv, start):
 
 # ---------------- 整套 ----------------
 def build(sprite_main, sprite_alt=None, size=96, speed=1.0):
-    # 画布固定 96（Windows 会按系统尺寸缩放整张位图），大小靠"内容占比"体现。
-    # 但内容不跟着一路缩到底：最小也有 48/96（半画布），否则小档会缩成看不见的一点。
+    # 映射：档位数字 = 图案像素，96 档铺满画布（实际 91px，与旧版完全一致）；
+    # 96 以上靠系统尺寸继续放大，图案本身封顶在画布内，不会被裁掉。
     size = max(16, min(160, int(size)))
     cb.CANVAS = 96
-    cb.CONTENT = int(round(48 + (size - 32) * (96 - 48) / (160 - 32)))
-    cb.CONTENT = max(32, min(96, cb.CONTENT))
+    cb.CONTENT = max(24, min(96, size))
     cb.TARGET = size
     cb.SIZES = (size,)
     SPEED = max(0.1, float(speed or 1.0))

@@ -206,19 +206,19 @@
         <div class="calib">
           <div class="calib-box"><img id="calibImg" src="assets/xiaoba.png" alt="桌面指针实际大小"></div>
           <div class="calib-txt">
-            这块就是桌面那张位图（96×96 画布），图案占 <b id="calibPx">96</b> px<br>
-            虚线框固定 96px，图案在里面越大，桌面指针就越大。
+            这块虚线框＝桌面指针的<b>实际大小</b>：<b id="calibPx">96</b> px<br>
+            和桌面是<b>同一张图</b>（服务器直接给的指针首帧），不是另画一套。
           </div>
         </div>
       </div>
 
       <div class="ctrl">
-        <div class="ctrl-top"><span>拖尾数量<em class="hint">面板内效果</em></span><span id="trailVal">4 个</span></div>
+        <div class="ctrl-top"><span>拖尾数量</span><span id="trailVal">4 个</span></div>
         <input type="range" id="trail" min="0" max="8" value="4" step="1">
       </div>
 
       <div class="ctrl">
-        <div class="ctrl-top"><span>跟随手感<em class="hint">面板内效果</em></span><span id="easeVal">跟手</span></div>
+        <div class="ctrl-top"><span>跟随手感</span><span id="easeVal">跟手</span></div>
         <input type="range" id="ease" min="10" max="90" value="55" step="5">
       </div>
 
@@ -779,7 +779,7 @@
         document.getElementById('sizeVal').textContent = SIZES[i] + ' px';
         applySize();
         calib(j.size);
-        sysNote.textContent = '系统指针：桌面与界面同为第 ' + j.size + ' px 档（已生效）';
+        sysNote.textContent = '系统指针：桌面 ' + j.size + 'px ＝ 界面 ' + j.size + 'px（已生效）';
         sysLast = j.size;
       }).catch(() => {
         sysAlive = false;

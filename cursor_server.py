@@ -361,6 +361,11 @@ class Handler(BaseHTTPRequestHandler):
 
 
 if __name__ == '__main__':
+    # 启动即把当前尺寸写进系统，不需要打开任何页面
+    try:
+        install_cursors(read_size())
+    except Exception:                            # noqa: BLE001
+        pass
     apply_size(read_size())
     print('小八指针联动服务已启动 http://127.0.0.1:8791  当前尺寸', read_size())
     ThreadingHTTPServer(('127.0.0.1', 8791), Handler).serve_forever()
