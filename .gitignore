@@ -1,0 +1,26 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# 运行时数据
+state.json
+backup/
+idb_*/
+ls_found/
+
+# 生成物（重跑 cursor_set.py 即可恢复）
+cursors/*.ani
+cursors/preview_*.png
+
+# 调试截图
+check*.png
+shot*.png
+preview_*.png
+t_*.png
+
+# 系统
+Thumbs.db
+desktop.ini
+.DS_Store

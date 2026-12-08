@@ -1,0 +1,1074 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>小八动态指针 · Chiikawa Cursor</title>
+<style>
+  :root{
+    --blue:#8FC1E3;
+    --blue-deep:#5E9BC4;
+    --ink:#4A3B32;
+    --ink-soft:#7A6A60;
+    --s:64px;
+  }
+  *{box-sizing:border-box;}
+  html,body{height:100%;}
+  body{
+    margin:0;
+    font-family:"PingFang SC","Microsoft YaHei","Hiragino Sans GB",-apple-system,"Segoe UI",sans-serif;
+    color:var(--ink);
+    background:
+      radial-gradient(900px 600px at 12% 8%, #EAF4FB 0%, rgba(234,244,251,0) 60%),
+      radial-gradient(700px 500px at 88% 20%, #FDF0F2 0%, rgba(253,240,242,0) 62%),
+      linear-gradient(180deg,#FFFDF8 0%,#F6FAFD 100%);
+    min-height:100vh;
+    overflow-x:hidden;
+  }
+  @media (hover:hover) and (pointer:fine){
+    body.fx-on, body.fx-on *{cursor:none !important;}
+  }
+
+  .wrap{max-width:1080px;margin:0 auto;padding:56px 24px 72px;}
+
+  header{text-align:center;margin-bottom:36px;}
+  .tag{display:inline-block;font-size:12px;letter-spacing:.18em;color:var(--blue-deep);background:#EAF4FB;border:1px solid #D6E9F6;padding:5px 12px;border-radius:999px;margin-bottom:18px;}
+  h1{font-size:clamp(30px,5vw,46px);margin:0 0 14px;letter-spacing:.02em;font-weight:800;line-height:1.2;}
+  h1 em{font-style:normal;color:var(--blue-deep);}
+  .sub{margin:0 auto;max-width:680px;color:var(--ink-soft);font-size:15px;line-height:1.9;}
+
+  .grid{display:grid;grid-template-columns:1.55fr 1fr;gap:22px;align-items:start;margin-top:34px;}
+  @media (max-width:860px){ .grid{grid-template-columns:1fr;} }
+
+  .card{background:rgba(255,255,255,.78);border:1px solid rgba(143,193,227,.38);border-radius:24px;box-shadow:0 18px 40px -28px rgba(74,59,50,.35);backdrop-filter:blur(6px);}
+
+  .stage{padding:28px 26px 30px;min-height:330px;position:relative;overflow:hidden;}
+  .stage h2{font-size:18px;margin:0 0 8px;}
+  .stage p{margin:0 0 20px;color:var(--ink-soft);font-size:14px;line-height:1.8;}
+  .chips{display:flex;flex-wrap:wrap;gap:12px;margin-bottom:22px;}
+  .chip{font:inherit;font-size:14px;color:var(--ink);background:#fff;border:1.5px solid #DCEBF6;border-radius:999px;padding:10px 18px;transition:.18s ease;}
+  .chip:hover{border-color:var(--blue);background:#F4FAFF;transform:translateY(-2px);}
+  .chip:active{transform:translateY(0) scale(.97);}
+  .meter{display:flex;align-items:baseline;gap:8px;font-size:14px;color:var(--ink-soft);}
+  .meter b{font-size:26px;color:var(--blue-deep);font-variant-numeric:tabular-nums;}
+  .bubble{margin-top:18px;font-size:13px;color:var(--ink-soft);background:#FFF6F7;border:1px dashed #F3D3D8;border-radius:14px;padding:10px 14px;min-height:42px;display:flex;align-items:center;gap:8px;}
+
+  .panel{padding:24px 22px 26px;}
+  .panel h3{font-size:14px;margin:0 0 18px;letter-spacing:.06em;color:var(--ink-soft);font-weight:600;}
+  .ctrl{margin-bottom:20px;}
+  .ctrl-top{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;font-size:13.5px;}
+  .ctrl-top span:last-child{color:var(--blue-deep);font-variant-numeric:tabular-nums;}
+  input[type=range]{-webkit-appearance:none;width:100%;height:6px;border-radius:99px;background:#E6F1F9;outline:none;}
+  input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:20px;height:20px;border-radius:50%;background:#fff;border:2.5px solid var(--blue);box-shadow:0 2px 6px rgba(94,155,196,.35);}
+  input[type=range]::-moz-range-thumb{width:18px;height:18px;border-radius:50%;background:#fff;border:2.5px solid var(--blue);}
+  .switch{display:flex;align-items:center;justify-content:space-between;font-size:13.5px;padding:9px 0;}
+  .switch input{appearance:none;-webkit-appearance:none;width:42px;height:24px;border-radius:99px;background:#E3EDF4;position:relative;transition:.2s;flex:none;}
+  .switch input:checked{background:var(--blue);}
+  .switch input::after{content:"";position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:#fff;transition:.2s;box-shadow:0 1px 3px rgba(0,0,0,.2);}
+  .switch input:checked::after{left:21px;}
+  .switch.off{opacity:.45;}
+  .tip{font-size:12px;color:#9A8B80;line-height:1.7;margin-top:14px;}
+
+  /* ===== 自定义图案 ===== */
+  .custom{margin-top:22px;padding:26px 26px 24px;}
+  .custom h3{font-size:14px;margin:0 0 6px;letter-spacing:.06em;color:var(--ink-soft);font-weight:600;}
+  .custom > p{margin:0 0 20px;font-size:13.5px;color:var(--ink-soft);line-height:1.8;}
+
+  .custom-row{display:flex;gap:20px;align-items:stretch;flex-wrap:wrap;}
+  .drop{flex:1 1 320px;min-height:168px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;border:2px dashed #CBE3F3;border-radius:18px;background:#FBFDFF;transition:.18s;text-align:center;padding:18px;font-size:14px;color:var(--ink-soft);}
+  .drop:hover,.drop.hot{border-color:var(--blue);background:#F1F9FF;}
+  .drop-icon{font-size:26px;color:var(--blue);line-height:1;}
+  .drop-sub{font-size:12px;color:#A99A90;}
+
+  .prev{flex:0 0 190px;display:flex;flex-direction:column;align-items:center;gap:10px;justify-content:center;}
+  .prev-box{width:150px;height:150px;border-radius:18px;border:1px solid #E3EFF7;display:flex;align-items:center;justify-content:center;background-color:#fff;background-image:linear-gradient(45deg,#EEF4F9 25%,transparent 25%,transparent 75%,#EEF4F9 75%),linear-gradient(45deg,#EEF4F9 25%,transparent 25%,transparent 75%,#EEF4F9 75%);background-size:18px 18px;background-position:0 0,9px 9px;}
+  .prev-box img{max-width:104px;max-height:104px;}
+  .prev-name{font-size:12px;color:var(--ink-soft);max-width:180px;text-align:center;line-height:1.5;}
+  .media-info{font-size:12px;color:var(--blue-deep);background:#EFF8FE;border-radius:8px;padding:4px 10px;display:inline-block;margin-top:4px;}
+  .media-info.muted{color:#A99A90;background:#F6F2EE;}
+
+  .custom-ctrl{max-width:420px;margin:22px 0 4px;}
+  .presets{display:flex;flex-wrap:wrap;gap:10px;margin-top:18px;}
+  .preset{font:inherit;font-size:13px;padding:8px 15px;border-radius:10px;border:1.5px solid #DCEBF6;background:#fff;color:var(--ink);transition:.16s;}
+  .preset:hover{border-color:var(--blue);background:#F4FAFF;}
+  .preset.active{border-color:var(--blue);background:#EAF4FB;color:#2E5C7C;}
+  .preset.ghostbtn{border-style:dashed;color:#9A8B80;}
+  .sysrow{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-top:16px;padding-top:16px;border-top:1px dashed #E6EFF7;}
+  .applysys{font:inherit;font-size:13.5px;padding:10px 18px;border-radius:11px;border:none;color:#fff;background:linear-gradient(135deg,#7FB6D9,#5590BC);box-shadow:0 4px 12px rgba(85,144,188,.28);}
+  .applysys:hover{filter:brightness(1.06);}
+  .applysys:disabled{opacity:.6;box-shadow:none;}
+  .sysmsg{font-size:12px;color:#7C8B96;}
+
+  .code{margin-top:22px;padding:24px 24px 26px;}
+  .code h3{font-size:14px;margin:0 0 6px;letter-spacing:.06em;color:var(--ink-soft);font-weight:600;}
+  .code p{margin:0 0 16px;font-size:13px;color:var(--ink-soft);}
+  pre{margin:0;background:#2E404C;color:#E8F4FB;border-radius:14px;padding:16px 18px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12.5px;line-height:1.85;overflow-x:auto;white-space:pre-wrap;word-break:break-all;}
+  pre .k{color:#9AD7FF;}
+  pre .c{color:#8AA4B2;}
+  .copy{margin-top:14px;font:inherit;font-size:13px;padding:9px 16px;border-radius:10px;border:1.5px solid #DCEBF6;background:#fff;color:var(--ink);}
+  .copy:hover{border-color:var(--blue);background:#F4FAFF;}
+
+  footer{text-align:center;font-size:12.5px;color:#A99A90;margin-top:40px;line-height:2;}
+
+  /* ===== 图库 ===== */
+  .gallery{margin-top:22px;padding:24px 26px 26px;}
+  .gal-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:16px;flex-wrap:wrap;}
+  .gal-head h3{font-size:14px;margin:0;letter-spacing:.06em;color:var(--ink-soft);font-weight:600;}
+  .gal-head .right{display:flex;align-items:center;gap:12px;}
+  .gal-count{font-size:12px;color:var(--blue-deep);background:#EFF8FE;border-radius:999px;padding:4px 11px;}
+  .gal-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(100px,1fr));gap:14px;}
+  .gal-item{
+    position:relative;display:flex;flex-direction:column;align-items:center;gap:4px;
+    border:1.5px solid #E3EFF7;border-radius:16px;background:#fff;padding:12px 8px 10px;
+    transition:.16s;text-align:center;overflow:hidden;
+  }
+  .gal-item:hover{border-color:#B9DBEF;transform:translateY(-2px);box-shadow:0 10px 22px -18px rgba(74,59,50,.5);}
+  .gal-item.on{border-color:var(--blue);background:#F3FAFF;box-shadow:0 0 0 3px rgba(143,193,227,.18);}
+  .gal-thumb{width:60px;height:60px;object-fit:contain;display:block;}
+  .gal-name{font-size:11.5px;color:var(--ink);max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .gal-tag{font-size:10px;color:#9FB6C6;}
+  .gal-del{
+    position:absolute;top:5px;right:5px;width:20px;height:20px;padding:0;line-height:18px;
+    border-radius:50%;border:none;background:rgba(74,59,50,.08);color:#8B7B70;font-size:13px;
+    opacity:0;transition:.15s;
+  }
+  .gal-item:hover .gal-del{opacity:1;}
+  .gal-del:hover{background:#F7B5C0;color:#fff;}
+
+  /* ===== 指针层（可选特效，默认关闭，用系统小八指针） ===== */
+  .cursor-layer{position:fixed;inset:0;pointer-events:none;z-index:9999;display:none;}
+  body.fx-on .cursor-layer{display:block;}
+  /* 1:1 实物对照 */
+  .calib{display:flex;gap:14px;align-items:center;margin:10px 0 4px;padding:12px;border:1px dashed #E2D3C6;border-radius:14px;background:#FFFDFA;}
+  .calib-box{width:var(--s);height:var(--s);flex:0 0 auto;display:flex;align-items:center;justify-content:center;outline:1px dashed #C9B6A6;outline-offset:2px;}
+  .calib-box img{width:100%;height:100%;display:block;}
+  .calib-txt{font-size:12.5px;line-height:1.6;color:#6E6156;}
+  .calib-txt b{color:#3F4B5B;font-size:15px;}
+  .ghost,.xb{position:absolute;top:0;left:0;width:var(--s);height:var(--s);will-change:transform;pointer-events:none;}
+  .ghost{opacity:0;transition:opacity .25s;}
+  .ghost img{width:100%;height:100%;display:block;}
+  .xb{transform-origin:50% 90%;overflow:hidden;}
+  .xb img{width:100%;height:100%;display:block;filter:drop-shadow(0 6px 8px rgba(74,59,50,.22));animation:bob 2.6s ease-in-out infinite;transform-origin:50% 92%;}
+  @keyframes bob{0%,100%{transform:translateY(0) scale(1,1);}50%{transform:translateY(-5%) scale(.985,1.02);}}
+
+  /* 动图：整条帧带横向平移，逐帧播放 */
+  .strip{
+    display:none;height:100%;width:calc(var(--s) * var(--n,1));
+    background-repeat:no-repeat;background-size:100% 100%;
+    filter:drop-shadow(0 6px 8px rgba(74,59,50,.22));
+    transform-origin:0 50%;
+    animation:bob 2.6s ease-in-out infinite;
+  }
+  .xb.anim .strip{display:block;}
+  .xb.anim img{display:none;}
+
+  .xb.press img,.xb.press .strip{animation:none;transform:translateY(6%) scale(1.14,.78);transition:transform .08s ease-out;}
+  .spark{position:absolute;font-size:15px;line-height:1;color:#F58BA3;animation:sparkUp .9s ease-out forwards;}
+  @keyframes sparkUp{0%{opacity:1;transform:translate(-50%,-50%) scale(.6);}100%{opacity:0;transform:translate(-50%,-190%) scale(1.15) rotate(18deg);}}
+  .ring{position:absolute;width:12px;height:12px;border:2px solid var(--blue);border-radius:50%;animation:ringOut .55s ease-out forwards;}
+  @keyframes ringOut{0%{opacity:.85;transform:translate(-50%,-50%) scale(.4);}100%{opacity:0;transform:translate(-50%,-50%) scale(4.2);}}
+  @media (hover:none){ .cursor-layer{display:none;} }
+</style>
+</head>
+<body>
+
+<div class="wrap">
+  <header>
+    <span class="tag">CURSOR LAB</span>
+    <h1>小八<em>动态指针</em></h1>
+    <p class="sub">鼠标已经换成小八了。它会跟着你走、轻轻上下呼吸、跑快的时候歪头，被点的时候会“哎呀”一下压扁再弹回来。也可以换成你自己的图 —— 静态图、GIF、动图 WebP 都行。</p>
+  </header>
+
+  <div class="grid">
+    <section class="card stage">
+      <h2>试用区</h2>
+      <p>把鼠标拖进来，慢慢移动看拖尾，快速甩两下看歪头，然后随便点几下。</p>
+      <div class="chips">
+        <button class="chip">点我一下</button>
+        <button class="chip">再点一下</button>
+        <button class="chip">摸摸指针</button>
+        <button class="chip">这个也能点</button>
+      </div>
+      <div class="meter">共被戳了 <b id="count">0</b> 下</div>
+      <div class="bubble" id="bubble">指针在等你把鼠标移过来～</div>
+    </section>
+
+    <aside class="card panel">
+      <h3>指针设置</h3>
+
+      <div class="ctrl">
+        <div class="ctrl-top"><span>指针大小</span><span id="sizeVal">64 px</span></div>
+        <input type="range" id="size" min="24" max="160" value="64" step="2">
+        <div class="muted" id="sysNote" style="font-size:12px;margin-top:6px;opacity:.7">系统指针：未连接</div>
+
+        <div class="calib">
+          <div class="calib-box"><img id="calibImg" src="assets/xiaoba.png" alt="桌面指针实际大小"></div>
+          <div class="calib-txt">
+            这块虚线框＝桌面指针的<b>实际大小</b>：<b id="calibPx">96</b> px<br>
+            和桌面是<b>同一张图</b>（服务器直接给的指针首帧），不是另画一套。
+          </div>
+        </div>
+      </div>
+
+      <div class="ctrl">
+        <div class="ctrl-top"><span>拖尾数量</span><span id="trailVal">4 个</span></div>
+        <input type="range" id="trail" min="0" max="8" value="4" step="1">
+      </div>
+
+      <div class="ctrl">
+        <div class="ctrl-top"><span>跟随手感</span><span id="easeVal">跟手</span></div>
+        <input type="range" id="ease" min="10" max="90" value="55" step="5">
+      </div>
+
+      <div class="ctrl" id="speedRow">
+        <div class="ctrl-top"><span>动图速度</span><span id="speedVal">1.0×</span></div>
+        <input type="range" id="speed" min="40" max="200" value="100" step="10">
+      </div>
+
+      <div class="switch" id="exprRow">
+        <span>点击时换表情</span>
+        <input type="checkbox" id="expr" checked>
+      </div>
+      <div class="switch">
+        <span>网页内跟随特效（关闭时直接用系统小八指针）</span>
+        <input type="checkbox" id="fx">
+      </div>
+
+      <p class="tip">换表情只对默认小八有效；用自己的图后会变成单纯的压扁回弹。</p>
+    </aside>
+  </div>
+
+  <!-- ===== 自定义图案 ===== -->
+  <section class="card custom">
+    <h3>换一张图案（支持动图）</h3>
+    <p>拖图进来、点框选，或者 Ctrl+V 粘贴。GIF / 动图 WebP / APNG 都会循环播放：浏览器支持逐帧解码时先自动扣背景再播放，不支持就按原图播放（透明 GIF 本来就不用扣）。</p>
+
+    <div class="custom-row">
+      <label class="drop" id="drop">
+        <input type="file" id="file" accept="image/*" hidden>
+        <span class="drop-icon">＋</span>
+        <span>拖图进来 / 点击选择</span>
+        <span class="drop-sub">PNG、JPG、GIF、APNG、动图 WebP，建议正方形、主体居中</span>
+      </label>
+
+      <div class="prev">
+        <div class="prev-box"><img id="prevImg" src="assets/xiaoba.png" alt="当前指针图案"></div>
+        <span class="prev-name" id="prevName">当前：眯眼小八</span>
+        <span class="media-info muted" id="mediaInfo">静态图</span>
+      </div>
+    </div>
+
+    <div class="custom-ctrl">
+      <div class="ctrl-top"><span>去背景强度</span><span id="keyVal">中</span></div>
+      <input type="range" id="key" min="0" max="100" value="45">
+    </div>
+
+    <div class="presets">
+      <button class="preset active" data-src="assets/xiaoba.png" data-name="眯眼小八">眯眼小八</button>
+      <button class="preset" data-src="assets/xiaoba_open.png" data-name="睁眼小八">睁眼小八</button>
+      <button class="preset" data-src="assets/zhizhen2.png" data-name="指针2">指针2（键盘小熊）</button>
+      <button class="preset ghostbtn" id="clearCustom">清除自定义</button>
+    </div>
+
+    <div class="sysrow">
+      <button class="applysys" id="applySys">把这套图案装进 Windows</button>
+      <button class="preset ghostbtn" id="resetSys">换回小八</button>
+      <button class="preset ghostbtn" id="refreshSys">桌面没变？点这里重载</button>
+      <span class="sysmsg" id="applyMsg"></span>
+    </div>
+    <p class="tip">装进 Windows 会用当前这张图重做全套 17 个系统指针（箭头、文本、链接、忙、后台运行…），并立刻生效。需要桌面「小八指针」那个服务在跑。</p>
+
+    <p class="tip">自定义图案存在这台电脑的浏览器里，下次打开还在；动图较大时可能存不下，会提示只保留第一帧。</p>
+  </section>
+
+  <!-- ===== 图库 ===== -->
+  <section class="card gallery">
+    <div class="gal-head">
+      <h3>我的图库</h3>
+      <div class="right">
+        <span class="gal-count" id="galCount">0 个</span>
+        <button class="preset ghostbtn" id="clearGallery">清空自定义</button>
+      </div>
+    </div>
+    <div class="gal-grid" id="gallery"></div>
+    <p class="tip">点缩略图直接切换指针，鼠标移到卡片上点 × 删除。图库存在本机浏览器里（IndexedDB），静态图和动图都能存，最多保留 30 个自定义。</p>
+  </section>
+
+  <section class="card code">
+    <h3>想搬到自己的网页里？</h3>
+    <p>最省事的版本：一行 CSS，把系统指针换成小八（静态图，没有动画）。</p>
+    <pre><span class="c">/* 把 8 8 换成你想要的 hotspot 坐标（指针的“尖”在哪） */</span>
+<span class="k">body</span> {
+  cursor: url("<span id="imgUrl">assets/xiaoba.png</span>") 8 8, auto;
+}</pre>
+    <button class="copy" id="copyBtn">复制这行代码</button>
+  </section>
+
+  <footer>
+    默认素材来自《吉伊卡哇》小八（ハチワレ）· 自定义图案仅在本机生效<br>
+    想要 Windows 系统指针（.ani 动图光标）版本，跟我说一声。
+  </footer>
+</div>
+
+<!-- ===== 指针层 ===== -->
+<div class="cursor-layer" id="layer">
+  <div class="ghost"><img src="assets/xiaoba.png" alt=""></div>
+  <div class="ghost"><img src="assets/xiaoba.png" alt=""></div>
+  <div class="ghost"><img src="assets/xiaoba.png" alt=""></div>
+  <div class="ghost"><img src="assets/xiaoba.png" alt=""></div>
+  <div class="ghost"><img src="assets/xiaoba.png" alt=""></div>
+  <div class="ghost"><img src="assets/xiaoba.png" alt=""></div>
+  <div class="ghost"><img src="assets/xiaoba.png" alt=""></div>
+  <div class="ghost"><img src="assets/xiaoba.png" alt=""></div>
+  <div class="xb" id="xb">
+    <img id="xbImg" alt="自定义指针">
+    <div class="strip" id="xbStrip"></div>
+  </div>
+</div>
+
+<script>
+(function(){
+  const IMG_HAPPY = "assets/xiaoba.png";
+  const IMG_OPEN  = "assets/xiaoba_open.png";
+  const STORE_KEY = "xiaoba_cursor_custom_v1";
+  const TARGET = 160;        // 单帧渲染尺寸
+  const MAX_FRAMES = 40;     // 最多处理帧数
+
+  const layer    = document.getElementById('layer');
+  const xb       = document.getElementById('xb');
+  const xbImg    = document.getElementById('xbImg');
+  const xbStrip  = document.getElementById('xbStrip');
+  const ghosts   = Array.from(document.querySelectorAll('.ghost'));
+  const ghostImgs= ghosts.map(g => g.querySelector('img'));
+  const countEl  = document.getElementById('count');
+  const bubble   = document.getElementById('bubble');
+  const prevImg  = document.getElementById('prevImg');
+  const prevName = document.getElementById('prevName');
+  const mediaInfo= document.getElementById('mediaInfo');
+  const imgUrl   = document.getElementById('imgUrl');
+  const exprBox  = document.getElementById('expr');
+  const exprRow  = document.getElementById('exprRow');
+  const keyInput = document.getElementById('key');
+
+  [IMG_HAPPY, IMG_OPEN].forEach(u => { const i = new Image(); i.src = u; });
+
+  const st = { size:64, trail:4, ease:0.55, expr:true, speed:1 };
+  let mode = 'static';                 // static | frames | gif
+  let rawImg = null;                   // 静态原图
+  let animFrames = null;               // 动图原始帧 [{canvas,dur}]
+  let animDurs = [], spriteUrl = '', firstFrameUrl = '';
+  let spriteIdx = 0, spriteAcc = 0, spriteN = 1;
+
+  let mx = innerWidth/2, my = innerHeight/2, cx = mx, cy = my;
+  let vx = 0, tilt = 0;
+  const gp = ghosts.map(() => ({x:mx, y:my}));
+  let count = 0, pressUntil = 0, openUntil = 0;
+
+  /* ---------------- 显示切换 ---------------- */
+  function setStatic(url, name, custom){
+    mode = 'static';
+    animFrames = null; animDurs = [];
+    xb.classList.remove('anim');
+    xbImg.src = url;
+    ghostImgs.forEach(i => i.src = url);
+    prevImg.src = url;
+    prevName.textContent = '当前：' + name;
+    mediaInfo.textContent = '静态图';
+    mediaInfo.classList.add('muted');
+    imgUrl.textContent = custom ? '你自己的图片.png' : url;
+    exprBox.disabled = !!custom;
+    exprRow.classList.toggle('off', !!custom);
+    markActive(custom ? null : url);
+  }
+
+  function setAnimated(url, firstUrl, frames, durs){
+    mode = 'frames';
+    spriteUrl = url; firstFrameUrl = firstUrl;
+    spriteN = frames; spriteIdx = 0; spriteAcc = 0;
+    xb.classList.add('anim');
+    xbStrip.style.backgroundImage = 'url("' + url + '")';
+    xbStrip.style.setProperty('--n', frames);
+    xbStrip.style.transform = 'translateX(0px)';
+    ghostImgs.forEach(i => i.src = firstUrl);
+    prevImg.src = firstUrl;
+    mediaInfo.textContent = '动图 · ' + frames + ' 帧';
+    mediaInfo.classList.remove('muted');
+    imgUrl.textContent = '你自己的动图';
+    exprBox.disabled = true;
+    exprRow.classList.add('off');
+    markActive(null);
+    animDurs = durs;
+  }
+
+  function setGif(url, firstUrl, name){
+    mode = 'gif';
+    animFrames = null; animDurs = [];
+    xb.classList.remove('anim');
+    xbImg.src = url;
+    ghostImgs.forEach(i => i.src = firstUrl || url);
+    prevImg.src = url;
+    prevName.textContent = '当前：' + name;
+    mediaInfo.textContent = '动图 · 原图播放';
+    mediaInfo.classList.remove('muted');
+    imgUrl.textContent = '你自己的动图';
+    exprBox.disabled = true;
+    exprRow.classList.add('off');
+    markActive(null);
+  }
+
+  function markActive(url){
+    document.querySelectorAll('.preset[data-src]').forEach(b => {
+      b.classList.toggle('active', !!url && b.dataset.src === url);
+    });
+  }
+
+  /* ---------------- 抠图 ---------------- */
+  function keyCanvas(srcCv, tol){
+    const w = srcCv.width, h = srcCv.height;
+    const cv = document.createElement('canvas');
+    cv.width = w; cv.height = h;
+    const ctx = cv.getContext('2d');
+    ctx.drawImage(srcCv, 0, 0);
+
+    const data = ctx.getImageData(0, 0, w, h);
+    const d = data.data;
+
+    if (tol > 0){
+      const pick = [[0,0],[w-1,0],[0,h-1],[w-1,h-1]].map(([x,y]) => {
+        const i = (y*w + x) * 4; return [d[i], d[i+1], d[i+2]];
+      });
+      pick.sort((a,b) => (a[0]+a[1]+a[2]) - (b[0]+b[1]+b[2]));
+      const bg = pick[1];
+
+      const low  = 12 + tol * 0.5;
+      const high = low + 30 + tol * 0.35;
+
+      for (let i = 0; i < d.length; i += 4){
+        const dr = d[i] - bg[0], dg = d[i+1] - bg[1], db = d[i+2] - bg[2];
+        const dist = Math.sqrt(dr*dr + dg*dg + db*db);
+        let a = (dist - low) / (high - low);
+        a = a < 0 ? 0 : (a > 1 ? 1 : a);
+        if (a <= 0.05){ d[i+3] = 0; continue; }
+        if (a >= 0.98){ continue; }
+        d[i]   = Math.min(255, Math.max(0, (d[i]   - bg[0]*(1-a)) / a));
+        d[i+1] = Math.min(255, Math.max(0, (d[i+1] - bg[1]*(1-a)) / a));
+        d[i+2] = Math.min(255, Math.max(0, (d[i+2] - bg[2]*(1-a)) / a));
+        d[i+3] = Math.round(a * 255);
+      }
+    }
+    ctx.putImageData(data, 0, 0);
+    return cv;
+  }
+
+  function toSquare(srcCv){
+    const cv = document.createElement('canvas');
+    cv.width = TARGET; cv.height = TARGET;
+    const ctx = cv.getContext('2d');
+    const s = Math.min(TARGET / srcCv.width, TARGET / srcCv.height);
+    const w = srcCv.width * s, h = srcCv.height * s;
+    ctx.drawImage(srcCv, (TARGET-w)/2, (TARGET-h)/2, w, h);
+    return cv;
+  }
+
+  function buildSprite(tol){
+    if (!animFrames || !animFrames.length) return null;
+    const n = animFrames.length;
+    const sheet = document.createElement('canvas');
+    sheet.width = TARGET * n; sheet.height = TARGET;
+    const ctx = sheet.getContext('2d');
+    animFrames.forEach((f, i) => {
+      const keyed = keyCanvas(f.canvas, tol);
+      ctx.drawImage(keyed, i * TARGET, 0);
+    });
+    const first = document.createElement('canvas');
+    first.width = TARGET; first.height = TARGET;
+    first.getContext('2d').drawImage(sheet, 0, 0, TARGET, TARGET, 0, 0, TARGET, TARGET);
+    return { sprite: sheet.toDataURL('image/png'), first: first.toDataURL('image/png') };
+  }
+
+  /* ---------------- 动图解码 ---------------- */
+  async function decodeFrames(file){
+    if (!('ImageDecoder' in window)) return null;
+    const type = file.type || 'image/gif';
+    try {
+      if (!(await ImageDecoder.isTypeSupported(type))) return null;
+      const data = await file.arrayBuffer();
+      const dec = new ImageDecoder({ data, type });
+      await dec.tracks.ready;
+      const track = dec.tracks.selectedTrack;
+      if (!track || (track.frameCount || 1) < 2){ try{ dec.close(); }catch(e){} return null; }
+
+      const n = Math.min(track.frameCount, MAX_FRAMES);
+      const out = [];
+      for (let i = 0; i < n; i++){
+        const res = await dec.decode({ frameIndex: i });
+        const vf = res.image;
+        const dur = Math.max(40, Math.round((vf.duration || 100000) / 1000));
+        const cv = document.createElement('canvas');
+        cv.width = vf.displayWidth; cv.height = vf.displayHeight;
+        cv.getContext('2d').drawImage(vf, 0, 0);
+        out.push({ canvas: cv, dur });
+        try { vf.close(); } catch(e){}
+      }
+      try { dec.close(); } catch(e){}
+      return out;
+    } catch(e){
+      console.warn('decode failed', e);
+      return null;
+    }
+  }
+
+  /* ---------------- 上传处理 ---------------- */
+  function loadUpload(file){
+    if (!file || !/^image\//.test(file.type)) return;
+    mediaInfo.textContent = '处理中…';
+    mediaInfo.classList.remove('muted');
+
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = async () => {
+      const baseName = file.name.replace(/\.[^.]+$/, '').slice(0, 16);
+      const frames = await decodeFrames(file);
+
+      if (frames && frames.length > 1){
+        animFrames = frames.map(f => ({ canvas: toSquare(f.canvas), dur: f.dur }));
+        rawImg = null;
+        const built = buildSprite(+keyInput.value);
+        setAnimated(built.sprite, built.first, animFrames.length, animFrames.map(f => f.dur));
+        prevName.textContent = '当前：' + baseName;
+        saveAnim();
+        notifyNew({ kind:'anim', name: baseName, n: animFrames.length, durs: animFrames.map(f => f.dur), sprite: built.sprite, first: built.first });
+        bubble.textContent = '动图换好了，' + animFrames.length + ' 帧循环播放中，已经存进图库。';
+      } else if (/^image\/(gif|webp)$/.test(file.type)){
+        // 浏览器不支持逐帧解码：直接原图播放（透明通道原样保留）
+        const dataURL = await new Promise(res => {
+          const fr = new FileReader();
+          fr.onload = () => res(fr.result);
+          fr.readAsDataURL(file);
+        });
+        const snap = document.createElement('canvas');
+        snap.width = TARGET; snap.height = TARGET;
+        const s = Math.min(TARGET / img.naturalWidth, TARGET / img.naturalHeight);
+        const w = img.naturalWidth * s, h = img.naturalHeight * s;
+        snap.getContext('2d').drawImage(img, (TARGET-w)/2, (TARGET-h)/2, w, h);
+        const first = snap.toDataURL('image/png');
+
+        animFrames = null;
+        rawImg = null;
+        setGif(dataURL, first, baseName);
+        notifyNew({ kind:'gif', name: baseName, url: dataURL, first: first });
+        try {
+          localStorage.setItem(STORE_KEY, JSON.stringify({ t:'gif', url: dataURL, first }));
+        } catch(e){
+          try { localStorage.setItem(STORE_KEY, JSON.stringify({ t:'static', url: first })); } catch(e2){}
+          mediaInfo.textContent = '动图太大，只存了第一帧';
+        }
+        bubble.textContent = '动图换好了，正在原图循环播放。';
+      } else {
+        const cv = document.createElement('canvas');
+        const s = Math.min(1, 512 / Math.max(img.naturalWidth, img.naturalHeight));
+        cv.width = Math.round(img.naturalWidth * s);
+        cv.height = Math.round(img.naturalHeight * s);
+        cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
+        rawImg = cv;
+        animFrames = null;
+        const keyed = keyCanvas(cv, +keyInput.value);
+        const outUrl = keyed.toDataURL('image/png');
+        setStatic(outUrl, baseName, true);
+        notifyNew({ kind:'static', name: baseName, url: outUrl, first: outUrl });
+        try { localStorage.setItem(STORE_KEY, JSON.stringify({ t:'static', url: outUrl })); } catch(e){}
+        bubble.textContent = file.type === 'image/gif'
+          ? '这张 GIF 只有一帧，按静态图处理了。'
+          : '换好啦，现在的指针是你的图。';
+      }
+      URL.revokeObjectURL(url);
+    };
+    img.onerror = () => { mediaInfo.textContent = '读取失败'; };
+    img.src = url;
+  }
+
+  function saveAnim(){
+    if (!animFrames) return;
+    const payload = {
+      t: 'anim',
+      sprite: spriteUrl,
+      first: firstFrameUrl,
+      durs: animDurs
+    };
+    try {
+      localStorage.setItem(STORE_KEY, JSON.stringify(payload));
+    } catch(e){
+      try { localStorage.setItem(STORE_KEY, JSON.stringify({ t:'static', url: firstFrameUrl })); } catch(e2){}
+      mediaInfo.textContent = '动图太大，只存了第一帧';
+    }
+  }
+
+  /* ---------------- 恢复 ---------------- */
+  (function restore(){
+    let raw = null;
+    try { raw = localStorage.getItem(STORE_KEY); } catch(e){}
+    if (!raw) return;
+    try {
+      const obj = JSON.parse(raw);
+      if (obj.t === 'anim' && obj.sprite){
+        setAnimated(obj.sprite, obj.first || obj.sprite, obj.durs.length, obj.durs);
+        prevName.textContent = '当前：上次的动图';
+      } else if (obj.t === 'gif' && obj.url){
+        setGif(obj.url, obj.first, '上次的动图');
+      } else if (obj.t === 'static' && obj.url){
+        setStatic(obj.url, '上次用的图', true);
+      }
+    } catch(e){}
+  })();
+
+  /* ---------------- 跟随 ---------------- */
+  function applySize(){
+    document.documentElement.style.setProperty('--s', st.size + 'px');
+    document.getElementById('sizeVal').textContent = st.size + ' px';
+  }
+  applySize();
+
+  function trailOn(){
+    const n = Math.min(st.trail, ghosts.length);
+    ghosts.forEach((g, i) => {
+      if (i < n){
+        g.style.opacity = (0.34 * (1 - i / Math.max(n, 1)) + 0.06).toFixed(3);
+        ghostImgs[i].style.transform = 'scale(' + (1 - i * 0.045) + ')';
+      } else g.style.opacity = 0;
+    });
+  }
+  trailOn();
+
+  addEventListener('pointermove', e => {
+    vx = e.clientX - mx; mx = e.clientX; my = e.clientY;
+  }, {passive:true});
+
+  addEventListener('pointerdown', e => {
+    mx = e.clientX; my = e.clientY;
+    pressUntil = performance.now() + 110;
+    if (st.expr && mode === 'static' && !exprBox.disabled){
+      openUntil = performance.now() + 160;
+      xbImg.src = IMG_OPEN;
+    }
+    burst(e.clientX, e.clientY);
+    count++; countEl.textContent = count;
+    if (count === 1) bubble.textContent = '呀，被戳到了。再点几下试试～';
+    else if (count === 5) bubble.textContent = '你已经戳了 5 下，它还是很开心。';
+    else if (count === 12) bubble.textContent = '12 下…指针开始有点晕。';
+    else if (count === 30) bubble.textContent = '30 下！今天的点击额度用完了。';
+  });
+
+  function burst(x, y){
+    const ring = document.createElement('div');
+    ring.className = 'ring';
+    ring.style.left = x + 'px'; ring.style.top = y + 'px';
+    layer.appendChild(ring);
+    setTimeout(() => ring.remove(), 620);
+
+    const chars = ['♡','✧','·','♡'];
+    for (let i = 0; i < 4; i++){
+      const s = document.createElement('span');
+      s.className = 'spark';
+      s.textContent = chars[i % chars.length];
+      s.style.left = (x + Math.random()*34 - 17) + 'px';
+      s.style.top  = (y + Math.random()*10 - 5) + 'px';
+      s.style.animationDelay = (i*40) + 'ms';
+      layer.appendChild(s);
+      setTimeout(() => s.remove(), 1000);
+    }
+  }
+
+  let lastT = performance.now();
+  function loop(t){
+    const dt = Math.min(64, t - lastT);
+    lastT = t;
+
+    cx += (mx - cx) * st.ease;
+    cy += (my - cy) * st.ease;
+
+    const targetTilt = Math.max(-14, Math.min(14, vx * 1.4));
+    tilt += (targetTilt - tilt) * 0.15;
+    vx *= 0.75;
+
+    const pressed = t < pressUntil;
+    if (!pressed && t > openUntil && st.expr && mode === 'static' && !exprBox.disabled && xbImg.getAttribute('src') !== IMG_HAPPY && xbImg.src !== IMG_HAPPY){
+      xbImg.src = IMG_HAPPY;
+    }
+    xb.classList.toggle('press', pressed);
+
+    const half = st.size/2, foot = st.size*0.94;
+    xb.style.transform = 'translate3d(' + (cx-half) + 'px,' + (cy-foot) + 'px,0) rotate(' + tilt.toFixed(2) + 'deg)';
+
+    // 动图逐帧推进
+    if (mode === 'frames' && animDurs.length){
+      spriteAcc += dt * st.speed;
+      let guard = 0;
+      while (spriteAcc >= animDurs[spriteIdx] && guard++ < 60){
+        spriteAcc -= animDurs[spriteIdx];
+        spriteIdx = (spriteIdx + 1) % animDurs.length;
+      }
+      xbStrip.style.transform = 'translateX(' + (-spriteIdx * st.size) + 'px)';
+    }
+
+    ghosts.forEach((g, i) => {
+      const p = gp[i], lag = Math.max(0.26 - i*0.022, 0.06);
+      p.x += (cx - p.x) * lag;
+      p.y += (cy - p.y) * lag;
+      g.style.transform = 'translate3d(' + (p.x-half) + 'px,' + (p.y-foot) + 'px,0)';
+    });
+
+    requestAnimationFrame(loop);
+  }
+  requestAnimationFrame(loop);
+
+  /* ---------------- 系统指针联动 ---------------- */
+  const SYS_API = 'http://127.0.0.1:8791';
+  const sysNote = document.getElementById('sysNote');
+  let sysTimer = 0, sysAlive = false;
+
+  const calibImg = document.getElementById('calibImg');
+  const calibPx  = document.getElementById('calibPx');
+
+  function calib(px){
+    // 1:1 对照：直接用服务器返回的指针首帧，尺寸就是桌面那个像素值
+    calibImg.src = SYS_API + '/frame?role=arrow&t=' + Date.now() + '&px=' + px;
+    calibPx.textContent = px;
+  }
+
+  fetch(SYS_API + '/ping').then(r => r.json()).then(j => {
+    sysAlive = true;
+    // 打开时先跟系统当前尺寸对齐，两边从同一个数字开始
+    const v = Math.max(24, Math.min(160, Math.round((j.size || 64) / 2) * 2));
+    const s = document.getElementById('size');
+    s.value = v; st.size = v; applySize();
+    calib(j.size || v);
+    sysNote.textContent = '系统指针：已连接，当前 ' + j.size + 'px（拖滑杆两边一起变）';
+  }).catch(() => {
+    sysNote.textContent = '系统指针：未启动联动服务（双击桌面「小八指针」图标即可）';
+  });
+
+  function syncSystemSize(px){
+    if (!sysAlive) return;
+    clearTimeout(sysTimer);
+    sysNote.textContent = '系统指针：正在按 ' + px + 'px 重做…';
+    sysTimer = setTimeout(() => {
+      fetch(SYS_API + '/size?px=' + px).then(r => r.json()).then(j => {
+        if (!j.ok) throw new Error(j.error || '失败');
+        // 系统只认固定档位，按它返回的真实像素回填，界面与桌面永远是同一个数字
+        st.size = j.size;
+        const s = document.getElementById('size');
+        s.value = j.size;
+        document.getElementById('sizeVal').textContent = j.size + ' px';
+        applySize();
+        calib(j.size);
+        sysNote.textContent = '系统指针：桌面 ' + j.size + 'px ＝ 界面 ' + j.size + 'px（同一个值）';
+      }).catch(() => {
+        sysAlive = false;
+        sysNote.textContent = '系统指针：同步失败，联动服务已退出';
+      });
+    }, 260);
+  }
+
+  /* ---------------- 把当前图案装进 Windows ---------------- */
+  const applyMsg = document.getElementById('applyMsg');
+  const applyBtn = document.getElementById('applySys');
+
+  function currentImagePayload(){
+    const src = prevImg.getAttribute('src') || '';
+    if (src.startsWith('data:')) return { png: src };
+    if (src.startsWith('http')) return { png: src };
+    if (src) return { file: src };
+    return null;
+  }
+
+  function postSys(path, body){
+    return fetch(SYS_API + path, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body || {})
+    }).then(r => r.json());
+  }
+
+  applyBtn.addEventListener('click', () => {
+    const payload = currentImagePayload();
+    if (!payload) { applyMsg.textContent = '先选一张图案'; return; }
+    applyBtn.disabled = true;
+    applyMsg.textContent = '正在生成 17 个指针…';
+    postSys('/apply', payload).then(j => {
+      if (!j.ok) throw new Error(j.error || '失败');
+      applyMsg.textContent = '已装好 ' + j.built + ' 个指针，现在整台电脑都是这张图了';
+    }).catch(e => {
+      applyMsg.textContent = '失败：' + e.message + '（确认桌面「小八指针」服务在跑）';
+    }).finally(() => { applyBtn.disabled = false; });
+  });
+
+  document.getElementById('resetSys').addEventListener('click', () => {
+    applyMsg.textContent = '正在换回小八…';
+    postSys('/reset', {}).then(j => {
+      applyMsg.textContent = j.ok ? '已换回小八（' + j.built + ' 个指针）' : '失败：' + (j.error || '');
+    }).catch(e => { applyMsg.textContent = '失败：' + e.message; });
+  });
+
+  document.getElementById('refreshSys').addEventListener('click', () => {
+    applyMsg.textContent = '正在让 Windows 重新加载…';
+    fetch(SYS_API + '/refresh').then(r => r.json()).then(j => {
+      applyMsg.textContent = j.ok ? '已重新加载，桌面当前 ' + j.size + 'px' : '失败';
+      calib(j.size);
+    }).catch(e => { applyMsg.textContent = '失败：' + e.message; });
+  });
+
+  /* ---------------- 控件 ---------------- */
+  document.getElementById('size').addEventListener('input', e => { st.size = +e.target.value; applySize(); syncSystemSize(+e.target.value); });
+  document.getElementById('trail').addEventListener('input', e => {
+    st.trail = +e.target.value;
+    document.getElementById('trailVal').textContent = st.trail + ' 个';
+    trailOn();
+  });
+  document.getElementById('ease').addEventListener('input', e => {
+    st.ease = (+e.target.value) / 100;
+    const v = +e.target.value;
+    document.getElementById('easeVal').textContent = v <= 25 ? '飘一点' : (v >= 80 ? '贴手' : '跟手');
+  });
+  document.getElementById('speed').addEventListener('input', e => {
+    st.speed = (+e.target.value) / 100;
+    document.getElementById('speedVal').textContent = st.speed.toFixed(1) + '×';
+  });
+  exprBox.addEventListener('change', e => { st.expr = e.target.checked; });
+  document.getElementById('fx').addEventListener('change', e => {
+    document.body.classList.toggle('fx-on', e.target.checked);
+  });
+
+  function keyLabel(v){ return v === 0 ? '关闭' : (v < 30 ? '弱' : (v < 70 ? '中' : '强')); }
+  document.getElementById('keyVal').textContent = keyLabel(+keyInput.value);
+  keyInput.addEventListener('input', () => {
+    document.getElementById('keyVal').textContent = keyLabel(+keyInput.value);
+    const tol = +keyInput.value;
+
+    if (mode === 'frames' && animFrames){
+      const built = buildSprite(tol);
+      spriteUrl = built.sprite; firstFrameUrl = built.first;
+      xbStrip.style.backgroundImage = 'url("' + built.sprite + '")';
+      ghostImgs.forEach(i => i.src = built.first);
+      prevImg.src = built.first;
+      saveAnim();
+    } else if (mode === 'gif'){
+      mediaInfo.textContent = '动图按原图播放，抠图仅作用于静态图';
+    } else if (rawImg){
+      const outUrl = keyCanvas(rawImg, tol).toDataURL('image/png');
+      xbImg.src = outUrl;
+      ghostImgs.forEach(i => i.src = outUrl);
+      prevImg.src = outUrl;
+      try { localStorage.setItem(STORE_KEY, JSON.stringify({ t:'static', url: outUrl })); } catch(e){}
+    }
+  });
+
+  /* 上传 / 拖拽 / 粘贴 */
+  const drop = document.getElementById('drop');
+  const fileInput = document.getElementById('file');
+  fileInput.addEventListener('change', e => { if (e.target.files[0]) loadUpload(e.target.files[0]); });
+  ['dragenter','dragover'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add('hot'); }));
+  ['dragleave','drop'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.remove('hot'); }));
+  drop.addEventListener('drop', e => { if (e.dataTransfer.files[0]) loadUpload(e.dataTransfer.files[0]); });
+  document.addEventListener('paste', e => {
+    const item = Array.from(e.clipboardData?.items || []).find(i => i.type.startsWith('image/'));
+    if (item) loadUpload(item.getAsFile());
+  });
+
+  document.querySelectorAll('.preset[data-src]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      rawImg = null; animFrames = null;
+      setStatic(btn.dataset.src, btn.dataset.name, false);
+      try { localStorage.removeItem(STORE_KEY); } catch(e){}
+    });
+  });
+  document.getElementById('clearCustom').addEventListener('click', () => {
+    rawImg = null; animFrames = null;
+    setStatic(IMG_HAPPY, '眯眼小八', false);
+    try { localStorage.removeItem(STORE_KEY); } catch(e){}
+    bubble.textContent = '已经换回默认的小八。';
+  });
+
+  document.getElementById('copyBtn').addEventListener('click', () => {
+    const url = (mode === 'static' && exprBox.disabled) ? '你自己的图片.png' : IMG_HAPPY;
+    const txt = 'body { cursor: url("' + url + '") 8 8, auto; }';
+    navigator.clipboard.writeText(txt).then(() => {
+      const btn = document.getElementById('copyBtn');
+      btn.textContent = '已复制 ✓';
+      setTimeout(() => btn.textContent = '复制这行代码', 1600);
+    });
+  });
+/* ---------------- 对外接口（图库用） ---------------- */
+  function applyItem(item){
+    if (!item) return;
+    if (item.kind === 'anim'){
+      setAnimated(item.sprite, item.first || item.sprite, item.n || (item.durs || []).length || 1, item.durs || []);
+      prevName.textContent = '当前：' + item.name;
+    } else if (item.kind === 'gif'){
+      setGif(item.url, item.first || item.url, item.name);
+    } else {
+      setStatic(item.url, item.name, !item.builtin);
+    }
+  }
+
+  function notifyNew(item){
+    try { window.XB_onItem && window.XB_onItem(item); } catch(e){}
+  }
+
+  window.XB = { applyItem: applyItem };
+})();
+</script>
+<script>
+/* ================= 图库：IndexedDB 持久化 ================= */
+(function(){
+  const DB_NAME = 'xb_cursor_db', STORE = 'items';
+  const IMG_HAPPY = "assets/xiaoba.png";
+  const IMG_OPEN  = "assets/xiaoba_open.png";
+
+  const grid = document.getElementById('gallery');
+  const countEl = document.getElementById('galCount');
+  let lib = [], currentId = null;
+
+  const openDB = () => new Promise((res, rej) => {
+    const r = indexedDB.open(DB_NAME, 1);
+    r.onupgradeneeded = () => { if (!r.result.objectStoreNames.contains(STORE)) r.result.createObjectStore(STORE, { keyPath:'id' }); };
+    r.onsuccess = () => res(r.result);
+    r.onerror = () => rej(r.error);
+  });
+  const store = m => openDB().then(db => db.transaction(STORE, m).objectStore(STORE));
+  const dbAll = () => store('readonly').then(s => new Promise((res, rej) => {
+    const r = s.getAll(); r.onsuccess = () => res(r.result || []); r.onerror = () => rej(r.error);
+  }));
+  const dbPut = it => store('readwrite').then(s => new Promise((res, rej) => {
+    const r = s.put(it); r.onsuccess = () => res(); r.onerror = () => rej(r.error);
+  }));
+  const dbDel = id => store('readwrite').then(s => new Promise((res, rej) => {
+    const r = s.delete(id); r.onsuccess = () => res(); r.onerror = () => rej(r.error);
+  }));
+
+  function esc(s){
+    return String(s == null ? '' : s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+  }
+
+  function render(){
+    if (!grid) return;
+    countEl.textContent = lib.length + ' 个';
+    grid.innerHTML = lib.map(it => {
+      const thumb = it.first || it.url || it.sprite || '';
+      const tag = it.builtin ? '内置' : (it.kind === 'anim' ? '动图 · ' + (it.n || 0) + ' 帧' : (it.kind === 'gif' ? '动图' : '静态'));
+      return '<div class="gal-item' + (it.id === currentId ? ' on' : '') + '" data-id="' + esc(it.id) + '">'
+        + '<img class="gal-thumb" src="' + esc(thumb) + '" alt="">'
+        + '<div class="gal-name">' + esc(it.name) + '</div>'
+        + '<div class="gal-tag">' + tag + '</div>'
+        + (it.builtin ? '' : '<button class="gal-del" data-del="' + esc(it.id) + '" title="删除">×</button>')
+        + '</div>';
+    }).join('');
+  }
+
+  function setCurrent(id){
+    currentId = id || null;
+    try { localStorage.setItem('xb_current', currentId || ''); } catch(e){}
+    render();
+  }
+
+  function apply(it, quiet){
+    if (!it) return;
+    if (window.XB) window.XB.applyItem(it);
+    setCurrent(it.id);
+    const bubble = document.getElementById('bubble');
+    if (bubble && !quiet) bubble.textContent = '已切换到「' + it.name + '」。';
+  }
+
+  async function seedAndRender(){
+    try { lib = await dbAll(); } catch(e){ lib = []; }
+    lib.sort((a, b) => (a.created || 0) - (b.created || 0));
+
+    const seeds = [
+      { id:'builtin-happy', name:'眯眼小八', kind:'static', url:IMG_HAPPY, first:IMG_HAPPY, builtin:true, created:1 },
+      { id:'builtin-open',  name:'睁眼小八', kind:'static', url:IMG_OPEN,  first:IMG_OPEN,  builtin:true, created:2 }
+    ];
+    for (const s of seeds){
+      if (!lib.some(i => i.id === s.id)){
+        lib.push(s);
+        try { await dbPut(s); } catch(e){}
+      }
+    }
+    render();
+
+    let last = null;
+    try { last = localStorage.getItem('xb_current'); } catch(e){}
+    const pick = lib.find(i => i.id === last) || lib.find(i => i.id === 'builtin-happy') || lib[0];
+    if (pick) apply(pick, true);
+  }
+
+  const sig = it => it.kind + '|' + ((it.sprite || it.url || '').length) + '|' + String(it.first || '').slice(0, 60);
+
+  window.XB_onItem = async function(item){
+    const s = sig(item);
+    let exist = lib.find(i => !i.builtin && sig(i) === s);
+
+    if (exist){
+      exist.name = item.name;
+      setCurrent(exist.id);
+      return;
+    }
+
+    const it = Object.assign(
+      { id: 'u' + Date.now() + Math.floor(Math.random() * 900), created: Date.now(), builtin: false },
+      item
+    );
+    lib.push(it);
+    try { await dbPut(it); } catch(e){ console.warn('图库保存失败', e); }
+
+    const customs = lib.filter(i => !i.builtin);
+    if (customs.length > 30){
+      const olds = customs.slice(0, customs.length - 30);
+      for (const o of olds){
+        lib = lib.filter(i => i.id !== o.id);
+        try { await dbDel(o.id); } catch(e){}
+      }
+    }
+    setCurrent(it.id);
+  };
+
+  grid.addEventListener('click', async e => {
+    const delId = e.target.getAttribute && e.target.getAttribute('data-del');
+    if (delId){
+      lib = lib.filter(i => i.id !== delId);
+      try { await dbDel(delId); } catch(err){}
+      if (currentId === delId){
+        const back = lib.find(i => i.id === 'builtin-happy') || lib[0];
+        if (back) apply(back);
+      } else render();
+      return;
+    }
+    const card = e.target.closest ? e.target.closest('.gal-item') : null;
+    if (!card) return;
+    const it = lib.find(i => i.id === card.getAttribute('data-id'));
+    if (it) apply(it);
+  });
+
+  document.getElementById('clearGallery').addEventListener('click', async () => {
+    const customs = lib.filter(i => !i.builtin);
+    for (const c of customs){ try { await dbDel(c.id); } catch(e){} }
+    lib = lib.filter(i => i.builtin);
+    render();
+    const back = lib.find(i => i.id === 'builtin-happy') || lib[0];
+    if (back) apply(back);
+  });
+
+  document.querySelectorAll('.preset[data-src]').forEach(b => {
+    b.addEventListener('click', () => {
+      const it = lib.find(i => i.url === b.dataset.src && i.builtin);
+      if (it) setCurrent(it.id);
+    });
+  });
+  document.getElementById('clearCustom').addEventListener('click', () => {
+    const it = lib.find(i => i.id === 'builtin-happy');
+    if (it) setCurrent(it.id);
+  });
+
+  seedAndRender();
+})();
+</script>
+</body>
+</html>
