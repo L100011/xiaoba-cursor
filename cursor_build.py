@@ -16,8 +16,10 @@ os.makedirs(OUT, exist_ok=True)
 BROWN = (74, 59, 50, 255)
 BLUE = (143, 193, 227, 255)
 S = 512                      # 绘制画布
-SIZES = (128, 96, 64, 48, 32)
-TARGET = 96                  # 当前目标像素（单一尺寸，由滑杆决定）
+SIZES = (96, )
+TARGET = 96                  # 兼容保留
+CANVAS = 96                  # 写进 .ani/.cur 的画布边长（固定，避免被系统缩放抵掉）
+CONTENT = 96                 # 内容在这张画布上占的像素（由滑杆决定，带下限）
 
 
 # ---------------- 打包 ----------------
@@ -139,27 +141,30 @@ def draw_dots(cv, i):
                   fill=BROWN if on else (186, 174, 164, 255))
 
 
+def _place(cv, box_px):
+    """把一帧内容缩到 box_px 见方，居中贴进固定 CANVAS 画布，返回 (图, 左上偏移, 实际边长)"""
+    px = max(6, min(CANVAS, int(round(box_px))))
+    im = resize_pa(cv, px)
+    out = Image.new('RGBA', (CANVAS, CANVAS), (0, 0, 0, 0))
+    ox = (CANVAS - px) // 2
+    out.alpha_composite(im, (ox, ox))
+    return out, ox, px
+
+
 def save_cur(name, cv, hot=(0.5, 0.5)):
-    items = []
-    for px in SIZES:
-        im = resize_pa(cv, px)
-        hx = int(round(hot[0] * (px - 1)))
-        hy = int(round(hot[1] * (px - 1)))
-        items.append((im, (hx, hy)))
-    open(os.path.join(OUT, name), 'wb').write(cur_multi(items))
+    im, ox, px = _place(cv, CONTENT)
+    hx = int(round(ox + hot[0] * (px - 1)))
+    hy = int(round(ox + hot[1] * (px - 1)))
+    open(os.path.join(OUT, name), 'wb').write(cur_multi([(im, (hx, hy))]))
     return name
 
 
 def save_ani(name, frames, hot=(0.5, 0.5), scale=1.0, speed=1.0):
     items = []
     for cv in frames:
-        px = max(8, min(256, int(round(TARGET * scale))))
-        im = resize_pa(cv, px)
-        if px != TARGET:
-            base = Image.new('RGBA', (TARGET, TARGET), (0, 0, 0, 0))
-            base.alpha_composite(im, ((TARGET - px) // 2, (TARGET - px) // 2))
-            im = base
-        items.append((im, (int(round(hot[0] * (TARGET - 1))), int(round(hot[1] * (TARGET - 1))))))
+        im, ox, px = _place(cv, CONTENT * scale)
+        items.append((im, (int(round(ox + hot[0] * (px - 1))),
+                           int(round(ox + hot[1] * (px - 1))))))
     open(os.path.join(OUT, name), 'wb').write(ani_bytes(items, speed))
     return name
 
