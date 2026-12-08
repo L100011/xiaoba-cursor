@@ -193,7 +193,7 @@ def save_state(png=None, size=None, speed=None):
     return st
 
 
-STEPS = (32, 40, 48, 56, 64, 72, 80, 88, 96, 112, 128, 144, 160, 192, 256)
+STEPS = (32, 40, 48, 56, 64, 72, 80, 88, 96)
 
 
 def snap(px):

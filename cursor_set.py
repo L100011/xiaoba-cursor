@@ -188,8 +188,13 @@ def ring(cv, start):
 
 # ---------------- 整套 ----------------
 def build(sprite_main, sprite_alt=None, size=96, speed=1.0):
-    cb.TARGET = max(16, min(256, int(size)))
-    cb.SIZES = (cb.TARGET,)
+    # 画布固定 96（Windows 会按系统光标尺寸缩放整张位图），
+    # 大小靠"内容占画布的比例"体现，否则不管滑杆怎么拖，最后都被缩成同一个大小。
+    size = max(16, min(96, int(size)))
+    cb.CANVAS = 96
+    cb.CONTENT = size
+    cb.TARGET = size
+    cb.SIZES = (size,)
     SPEED = max(0.1, float(speed or 1.0))
     sp = cb.load_sprite(sprite_main)
     alt = cb.load_sprite(sprite_alt) if sprite_alt and os.path.exists(sprite_alt) else sp
@@ -230,12 +235,7 @@ def build(sprite_main, sprite_alt=None, size=96, speed=1.0):
         # 顺带把首帧按同一尺寸存成 PNG：网页按 1:1 显示，和桌面是同一张图
         role = name.split('_')[-1].replace('.ani', '')
         try:
-            px = max(8, min(256, int(round(cb.TARGET * k))))
-            pv = cb.resize_pa(frames[0], px)
-            if px != cb.TARGET:
-                base = Image.new('RGBA', (cb.TARGET, cb.TARGET), (0, 0, 0, 0))
-                base.alpha_composite(pv, ((cb.TARGET - px) // 2, (cb.TARGET - px) // 2))
-                pv = base
+            pv, _, _ = cb._place(frames[0], cb.CONTENT * k)
             pv.save(os.path.join(cb.OUT, 'preview_%s.png' % role))
         except Exception:                       # noqa: BLE001
             pass
